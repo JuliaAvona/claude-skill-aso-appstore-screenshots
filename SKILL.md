@@ -21,6 +21,8 @@ Before doing ANY codebase analysis, check the Claude Code memory system for all 
 3. **Pairings** — which simulator screenshot is paired with which benefit
 4. **Brand colour** — the confirmed background colour (name + hex)
 5. **Generated screenshots** — file paths to generated and resized screenshots, which benefits they correspond to
+6. **Localization** — target languages, translated headlines, localized screenshot paths, and completion status per language
+7. **Capture config** — simulator device UUID, bundle ID, deep link screen mappings (capture_config.json)
 
 **Present a status summary to the user** showing what's saved and what phase they're at. For example:
 
@@ -129,7 +131,45 @@ Once benefits are confirmed, you need simulator screenshots to place inside the 
 
 ### Step 1: Collect Simulator Screenshots
 
-Ask the user to provide their simulator screenshots. They can provide:
+The user can provide screenshots in two ways:
+
+**Option A — Automatic capture (recommended)**
+
+If the app supports deep links, use the `capture.py` script from the skill directory to automatically capture screenshots from the iOS Simulator. This avoids manual work and ensures consistent, clean captures.
+
+First, help the user set up the capture configuration:
+
+1. **Find the simulator device UUID**: Run `xcrun simctl list devices | grep Booted` to find the currently booted device
+2. **Identify the app's bundle ID**: Check the project's Info.plist, .xcodeproj, or package.json
+3. **Map out deep links**: Analyse the codebase for deep link / URL scheme handlers (look for `onOpenURL`, `openURL`, `NSUserActivity`, navigation routes, or URL scheme registration in Info.plist). Identify which deep links navigate to the best screens for screenshots.
+4. **Create a capture config**: Generate a `capture_config.json` in the project root:
+
+```json
+{
+  "device": "DEVICE_UUID",
+  "bundle_id": "com.example.app",
+  "screens": [
+    {"name": "1-home", "deeplink": "appscheme://home", "wait": 3},
+    {"name": "2-feature", "deeplink": "appscheme://feature?id=best", "wait": 3}
+  ],
+  "languages": {
+    "en": {"locale": "en", "region": "US"}
+  }
+}
+```
+
+5. **Run the capture**: Execute in a single Bash call:
+
+```bash
+SKILL_DIR="$HOME/.claude/skills/aso-appstore-screenshots"
+python3 "$SKILL_DIR/capture.py" --config capture_config.json --lang en --output screenshots/raw
+```
+
+This will switch the simulator locale, restart the app, navigate to each screen via deep link, and save clean screenshots to `screenshots/raw/en/`.
+
+**Option B — Manual screenshots**
+
+The user can also provide their own simulator screenshots:
 - A directory path containing the screenshots (e.g., `./simulator-screenshots/`)
 - Individual file paths
 - Glob patterns (e.g., `~/Desktop/Simulator*.png`)
@@ -540,6 +580,126 @@ python3 "$SKILL_DIR/showcase.py" \
 ```
 
 Show the showcase image to the user using the Read tool. This is a shareable preview of the full screenshot set.
+
+---
+
+## LOCALIZATION (Optional — Multi-Language Screenshots)
+
+Once the English (or primary language) screenshot set is approved, the user may want localized versions for other App Store territories. This phase generates the full screenshot set in multiple languages.
+
+**Only run this phase if the user asks for multi-language screenshots** (e.g., "make these in Spanish too", "I need screenshots for all my localizations", "localize for ja, ko, es").
+
+### Step 1: Determine Target Languages
+
+Ask the user which languages they need. Common App Store languages:
+en, es, de, fr, it, ja, ko, pt-BR, zh-Hans, zh-Hant, ru, tr, ar, nl, sv, da, no, fi, pl, th, vi, id, ms, uk, cs, ro, hu, el, he, hi, ca
+
+If the app has localization files in the codebase (e.g., `Localizable.strings`, `.lproj` folders, `i18n/` directory), scan them to suggest which languages are already supported.
+
+### Step 2: Capture Localized Simulator Screenshots
+
+If using automatic capture (capture.py), add all target languages to `capture_config.json` and run:
+
+```bash
+SKILL_DIR="$HOME/.claude/skills/aso-appstore-screenshots"
+python3 "$SKILL_DIR/capture.py" --config capture_config.json --lang en es fr ja ko --output screenshots/raw
+```
+
+This captures all screens in each language. The output structure is:
+```
+screenshots/raw/
+  en/   ← 1-home.png, 2-detail.png, ...
+  es/   ← same screens in Spanish
+  fr/   ← same screens in French
+  ja/   ← same screens in Japanese
+```
+
+If the user provides screenshots manually, they should organize them by language in the same structure.
+
+### Step 3: Translate Headlines
+
+For each target language, translate the confirmed benefit headlines (verb + descriptor). The translations must:
+
+1. **Keep the same structure** — action verb + benefit descriptor, both uppercase
+2. **Be natural in the target language** — not literal word-for-word translations. Adapt the phrasing to sound native and compelling.
+3. **Respect character limits** — the verb should ideally be 3-7 characters for best visual impact. If a direct translation is too long, use a shorter synonym.
+4. **Use the target language entirely** — no English words mixed in (unless the English term is universally used in that market, e.g., "NAVY SEALS" in Japanese screenshots)
+
+Present the translations to the user for each language in a table:
+
+```
+## Spanish (es)
+| # | Verb | Descriptor | English Original |
+|---|------|-----------|-----------------|
+| 1 | RASTREA | PRECIOS DE CARTAS | TRACK CARD PRICES |
+| 2 | BUSCA | CUALQUIER CARTA | SEARCH ANY CARD |
+| 3 | CREA | TU COLECCIÓN | BUILD YOUR COLLECTION |
+```
+
+Get user confirmation before proceeding. Native speakers catch nuances that translations miss.
+
+### Step 4: Generate Localized Scaffolds
+
+For each language, generate scaffolds using compose.py with the translated headlines and localized simulator screenshots. Batch all scaffolds per language into a single Bash call:
+
+```bash
+SKILL_DIR="$HOME/.claude/skills/aso-appstore-screenshots" && \
+LANG="es" && \
+mkdir -p screenshots/$LANG/01-[benefit-slug] screenshots/$LANG/02-[benefit-slug] screenshots/$LANG/03-[benefit-slug] && \
+python3 "$SKILL_DIR/compose.py" \
+  --bg "[HEX CODE]" --verb "[TRANSLATED VERB 1]" --desc "[TRANSLATED DESC 1]" \
+  --screenshot screenshots/raw/$LANG/[screen].png \
+  --output screenshots/$LANG/01-[benefit-slug]/scaffold.png && \
+python3 "$SKILL_DIR/compose.py" \
+  --bg "[HEX CODE]" --verb "[TRANSLATED VERB 2]" --desc "[TRANSLATED DESC 2]" \
+  --screenshot screenshots/raw/$LANG/[screen].png \
+  --output screenshots/$LANG/02-[benefit-slug]/scaffold.png && \
+python3 "$SKILL_DIR/compose.py" \
+  --bg "[HEX CODE]" --verb "[TRANSLATED VERB 3]" --desc "[TRANSLATED DESC 3]" \
+  --screenshot screenshots/raw/$LANG/[screen].png \
+  --output screenshots/$LANG/03-[benefit-slug]/scaffold.png
+```
+
+### Step 5: Enhance and Finalize Localized Screenshots
+
+For each language, use the **same two-stage enhance process** as the English set:
+- Use the localized scaffold as the layout reference
+- Use the **first approved English screenshot** as the style template (this ensures visual consistency across ALL languages)
+- Generate 3 versions in parallel, crop/resize, and let the user pick
+
+Since the style template is already established, localized screenshots should come out very consistent. If a language's screenshots look good on the first try, the user can batch-approve them.
+
+### Step 6: Organize Localized Output
+
+Save localized final screenshots to language-specific subdirectories:
+
+```
+screenshots/
+  final/
+    en/
+      01-track-card-prices.jpg
+      02-search-any-card.jpg
+      03-build-your-collection.jpg
+    es/
+      01-track-card-prices.jpg
+      02-search-any-card.jpg
+      03-build-your-collection.jpg
+    ja/
+      01-track-card-prices.jpg
+      ...
+```
+
+The benefit slug stays in English for consistent file naming. Only the visual content (headline text + simulator screenshot) changes per language.
+
+### Step 7: Save Localization State to Memory
+
+Save all translation data and generation state to memory (e.g., `aso_localization.md`):
+- Target languages and their status (completed / in-progress / pending)
+- Translated headlines per language (verb + descriptor for each benefit)
+- File paths to localized final screenshots
+- Any language-specific notes (e.g., "user preferred shorter verb for German")
+
+This allows the user to resume localization across conversations — they can do 2 languages today and 3 more tomorrow.
 
 ---
 

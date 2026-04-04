@@ -1,0 +1,23 @@
+{
+  "device": "YOUR_DEVICE_UUID",
+  "bundle_id": "com.example.yourapp",
+  "screens": [
+    {"name": "1-home", "deeplink": "yourapp://home", "wait": 3},
+    {"name": "2-detail", "deeplink": "yourapp://detail?id=example", "wait": 3},
+    {"name": "3-search", "deeplink": "yourapp://search?q=demo", "wait": 3},
+    {"name": "4-profile", "deeplink": "yourapp://profile", "wait": 3},
+    {"name": "5-settings", "deeplink": "yourapp://settings", "wait": 3}
+  ],
+  "languages": {
+    "en": {"locale": "en", "region": "US"},
+    "es": {"locale": "es", "region": "ES"},
+    "de": {"locale": "de", "region": "DE"},
+    "fr": {"locale": "fr", "region": "FR"},
+    "ja": {"locale": "ja", "region": "JP"},
+    "ko": {"locale": "ko", "region": "KR"},
+    "zh-Hans": {"locale": "zh-Hans", "region": "CN"},
+    "ru": {"locale": "ru", "region": "RU"},
+    "pt-BR": {"locale": "pt", "region": "BR"},
+    "tr": {"locale": "tr", "region": "TR"}
+  }
+}

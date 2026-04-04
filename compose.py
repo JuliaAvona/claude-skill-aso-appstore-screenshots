@@ -29,8 +29,8 @@ MIN_TEXT_DEVICE_GAP = 40             # minimum gap between text bottom and devic
 # ── Typography ──────────────────────────────────────────────────────
 VERB_SIZE_MAX = 256
 VERB_SIZE_MIN = 150
-DESC_SIZE = 124
-VERB_DESC_GAP = 20
+DESC_SIZE = 80
+VERB_DESC_GAP = 40
 DESC_LINE_GAP = 24
 MAX_TEXT_W = int(CANVAS_W * 0.92)
 MAX_VERB_W = int(CANVAS_W * 0.92)
